@@ -63,6 +63,18 @@ export type HolidayType =
   /** 介護休暇（半日） */
   | 'KaigoHalf';
 
+/** システムが送るメールの種類（#369） */
+export type MailSendKind =
+  /** 毎月 15 日の勤怠入力のリマインド（全社宛て） */
+  | 'KintaiInputReminder';
+
+export type MailSendStatus =
+  /** 送信の前に作る。送信の途中で落ちるとこのまま残る（送ったか分からないので自動で再送しない） */
+  | 'SENDING'
+  | 'SENT'
+  /** SES が拒否した・届かなかった。次の起動で再送する */
+  | 'FAILED';
+
 /** 社員マスタ */
 export interface User {
   email: string;
@@ -249,6 +261,14 @@ export interface AnnualYukyu {
   /** 有給付与（調整後） */
   granted: number;
   /**
+   * 付与日数を確定した日時（#398）。null は未確定（確定する日 = 付与日と入社日の遅いほう、の前に作られた行。仮の値）。
+   * 確定する日以後の最初の計算で確定し、その後は勤怠の保存・月次の作成では変えない
+   * （付与の後に週の所定労働日数などが変わっても、その期の付与日数は変わらない）。
+   * 確定した値が変わるのは、recompute（`POST /v1/yukyu/annual/recompute`）の対象になったときと、
+   * その行に override を入れたときだけ。
+   */
+  grantFixedAt: string | null;
+  /**
    * 台帳開始時点（最小 ki>=11 行）の開繰越シード = ki<=10 から期11 へ繰り越された確定残（日）。
    * KINTAI_SYSTEM_STARTED 前の消化は Kintai に存在せず再計算不能なため、Excel 移行値由来の確定値を保持する（#124）。
    * 台帳 (YukyuLedgerService) は最小 ki 行の値だけを開繰越ロットに使う（他の行の値は読まない）。
@@ -325,4 +345,20 @@ export interface UserCareFamily {
   created_by: string | null;
   /** 更新者 */
   updated_by: string | null;
+}
+
+/**
+ * システムが送ったメールの記録（#369）。送る前に行を作り（[kind, key] の一意制約で先取り）、
+ * Cloud Scheduler の再試行や二重起動でも 2 通目を送らない。宛先・本文は持たない（個人のメールアドレスを増やさない）
+ */
+export interface MailSendLog {
+  id: number;
+  kind: MailSendKind;
+  /** kind の中で一意な送信の単位。KintaiInputReminder は勤怠月（yyyy-mm） */
+  key: string;
+  status: MailSendStatus;
+  /** SES が返す MessageId（送信できたときだけ） */
+  message_id: string | null;
+  created_at: string;
+  updated_at: string;
 }
