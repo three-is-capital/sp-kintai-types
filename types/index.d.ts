@@ -315,7 +315,29 @@ export interface AnnualYukyu {
 /**
  * 子の看護等休暇の対象判定に使う子の情報（#252）。氏名は持たない（目的は年齢判定のみ）。
  * 家族情報は機微情報なので User には列を足さず別テーブルに置く。登録・変更・削除は管理者のみ。
+ * 社員の勤務条件（所定労働曜日・1 日の所定労働時間）の履歴（#380）。
+ * 短日数勤務者（週 5 日未満）と、1 日の所定労働時間が 7:30 でない社員だけが行を持つ。
+ * 月度（清算期間）の集計と勤怠の作成は、月度の初日（入社した月度は入社日）に有効な行を使う。
  */
+export interface UserWorkCondition {
+  id: number;
+  email: string;
+  /** 適用開始日：yyyy-mm-dd 形式。月度の初日（16 日）か、本人の入社日 */
+  effective_from: string;
+  /** 所定労働曜日。1（月）〜 5（金）の昇順（JS の Date#getDay と同じ番号） */
+  scheduled_work_dow: number[];
+  /** 1 日の所定労働時間（分） */
+  daily_scheduled_minutes: number;
+  /** 作成日 */
+  created_at: string;
+  /** 更新日 */
+  updated_at: string;
+  /** 作成者 */
+  created_by: string | null;
+  /** 更新者 */
+  updated_by: string | null;
+}
+
 export interface UserChild {
   id: number;
   email: string;
